@@ -1,0 +1,381 @@
+{
+  "clone_base": "https://github.com/open-crs",
+  "default_root": "~/open-crs",
+  "report_basename": "module-report",
+  "modules": [
+    {
+      "id": "commons",
+      "repo": "commons",
+      "branch": "main",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "poetry_install",
+          "python": "3.10",
+          "only": "main"
+        },
+        {
+          "action": "docker_build",
+          "workdir": "parent",
+          "argv": [
+            "docker",
+            "build",
+            "--tag",
+            "ghidra",
+            "-f",
+            "commons/ghidra/docker/Dockerfile",
+            "commons/ghidra/docker"
+          ]
+        },
+        {
+          "action": "docker_build",
+          "workdir": "parent",
+          "argv": [
+            "docker",
+            "build",
+            "--platform",
+            "linux/386",
+            "--tag",
+            "qbdi_args_fuzzing",
+            "-f",
+            "commons/qbdi/docker/Dockerfile",
+            "commons/qbdi/docker"
+          ]
+        },
+        {
+          "action": "docker_build",
+          "workdir": "parent",
+          "argv": [
+            "docker",
+            "build",
+            "--platform",
+            "linux/amd64",
+            "--tag",
+            "qbdi_args_fuzzing_x86_64",
+            "-f",
+            "commons/qbdi/docker/Dockerfile.x86_64",
+            "commons/qbdi/docker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zeratool_lib",
+      "repo": "zeratool_lib",
+      "branch": "master",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "poetry_install",
+          "python": "3.10",
+          "only": "main"
+        }
+      ]
+    },
+    {
+      "id": "dataset",
+      "repo": "dataset",
+      "branch": "main",
+      "depends_on": [
+        "commons"
+      ],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "poetry_install",
+          "python": "3.10",
+          "only": "main"
+        },
+        {
+          "action": "docker_build",
+          "workdir": "module",
+          "argv": [
+            "docker",
+            "build",
+            "--platform",
+            "linux/386",
+            "--tag",
+            "ubuntu18.04_32bit_compiler",
+            "-f",
+            "docker/Dockerfile.ubuntu18.04_32bit_compiler",
+            "."
+          ]
+        },
+        {
+          "action": "poetry_run",
+          "python": "3.10",
+          "argv": [
+            "dataset",
+            "build",
+            "--testsuite",
+            "TOY_TEST_SUITE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "attack_surface_approximation",
+      "repo": "attack_surface_approximation",
+      "branch": "main",
+      "depends_on": [
+        "commons"
+      ],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "poetry_install",
+          "python": "3.10",
+          "only": "main"
+        }
+      ]
+    },
+    {
+      "id": "vulnerability_detection",
+      "repo": "vulnerability_detection",
+      "branch": "main",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "poetry_install",
+          "python": "3.12",
+          "only": "main"
+        },
+        {
+          "action": "docker_build",
+          "workdir": "module",
+          "argv": [
+            "docker",
+            "build",
+            "--build-arg",
+            "USER_ID={uid}",
+            "--build-arg",
+            "GROUP_ID={gid}",
+            "--tag",
+            "aflplusplus",
+            "-f",
+            "docker/Dockerfile.aflplusplus",
+            "."
+          ]
+        },
+        {
+          "action": "make",
+          "workdir": "argv_adapter"
+        }
+      ]
+    },
+    {
+      "id": "vulnerability_analytics",
+      "repo": "vulnerability_analytics",
+      "branch": "master",
+      "depends_on": [
+        "commons",
+        "zeratool_lib"
+      ],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "docker_build",
+          "workdir": "module",
+          "argv": [
+            "docker",
+            "build",
+            "-t",
+            "vulnerability_analytics:1.0.0-alpha",
+            "-f",
+            "./docker/Dockerfile",
+            ".."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "automatic_exploit_generation",
+      "repo": "automatic_exploit_generation",
+      "branch": "main",
+      "depends_on": [
+        "commons",
+        "zeratool_lib"
+      ],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "poetry_install",
+          "python": "3.10",
+          "only": "main"
+        },
+        {
+          "action": "docker_build",
+          "workdir": "module",
+          "argv": [
+            "docker",
+            "build",
+            "--tag",
+            "zeratool_lib",
+            "-f",
+            "docker/Dockerfile.zeratool_lib",
+            ".."
+          ]
+        },
+        {
+          "action": "ensure_python_module",
+          "python": "3.10",
+          "module": "grpc_tools",
+          "pip_package": "grpcio-tools"
+        },
+        {
+          "action": "poetry_run",
+          "python": "3.10",
+          "argv": [
+            "python3",
+            "-m",
+            "grpc_tools.protoc",
+            "-I.",
+            "--python_out=.",
+            "--grpc_python_out=.",
+            "./automatic_exploit_generation/exploiters/zeratool/protobuf/exploit.proto"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "signature_generation",
+      "repo": "signature_generation",
+      "branch": "master",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": true
+      },
+      "steps": [
+        {
+          "action": "make",
+          "workdir": "dev/kernel-space"
+        }
+      ]
+    },
+    {
+      "id": "vm_tracers",
+      "repo": "vm_tracers",
+      "branch": "main",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": false
+      },
+      "steps": [
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-v"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "python3",
+            "-m",
+            "compileall",
+            "-q",
+            "monitor_container.py",
+            "tracers",
+            "syscall_tracer",
+            "tests"
+          ]
+        },
+        {
+          "action": "docker_build",
+          "workdir": "module",
+          "argv": [
+            "docker",
+            "build",
+            "--tag",
+            "vm-tracers-agent:ci",
+            "."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "network_listener",
+      "repo": "network_listener",
+      "branch": "main",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": false
+      },
+      "steps": [
+        {
+          "action": "docker_compose_build",
+          "workdir": "module"
+        }
+      ]
+    },
+    {
+      "id": "nist_c_test_suite",
+      "repo": "nist_c_test_suite",
+      "branch": "main",
+      "depends_on": [],
+      "enabled": true,
+      "clone": {
+        "recurse_submodules": false
+      },
+      "steps": [
+        {
+          "action": "make",
+          "workdir": "module",
+          "args": [
+            "all"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "opencrs_dataset",
+      "repo": "opencrs_dataset",
+      "branch": "main",
+      "depends_on": [],
+      "enabled": true,
+      "optional": true,
+      "enable_env": "OPENCRS_INCLUDE_DATASET",
+      "clone": {
+        "depth": 1,
+        "recurse_submodules": false
+      },
+      "steps": []
+    }
+  ]
+}
