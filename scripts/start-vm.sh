@@ -26,5 +26,6 @@ limactl copy "${ARCHIVE}" "${NAME}:/tmp/lima_config.tgz"
 limactl shell "${NAME}" -- sudo rm -rf /opt/lima_config
 limactl shell "${NAME}" -- sudo mkdir -p /opt/lima_config
 limactl shell "${NAME}" -- sudo tar -C /opt/lima_config -xzf /tmp/lima_config.tgz
+limactl shell "${NAME}" -- sudo rm -f /tmp/lima_config.tgz
 limactl shell "${NAME}" -- sudo chmod +x /opt/lima_config/provision.sh /opt/lima_config/scripts/opencrs-modules /opt/lima_config/scripts/start-vm.sh
 limactl shell "${NAME}" -- /opt/lima_config/provision.sh --modules "$@"

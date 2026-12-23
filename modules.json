@@ -389,7 +389,6 @@
         {
           "action": "command",
           "workdir": "module",
-          "docker": true,
           "argv": [
             "uvx",
             "--from",

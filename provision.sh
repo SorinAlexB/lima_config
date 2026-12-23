@@ -35,6 +35,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 resolve_target_user() {
+  if [[ -n "${LIMA_CIDATA_USER:-}" ]] && getent passwd "${LIMA_CIDATA_USER}" >/dev/null; then
+    printf '%s\n' "${LIMA_CIDATA_USER}"
+    return
+  fi
   if [[ "$(id -u)" -ne 0 ]]; then
     id -un
     return
