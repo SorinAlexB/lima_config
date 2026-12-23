@@ -113,7 +113,7 @@ Edit `opencrs.yaml`:
 - `base` selects the Lima image template
 - `arch` must stay `x86_64` for the current OpenCRS i386/amd64 toolchain
 
-Keep host paths out of the YAML. `scripts/start-vm.sh` copies this repository into the guest at `/opt/lima_config`. Lima `probes` require `docker`, `poetry`, and `uv` after system provisioning, so `limactl start` fails if that setup did not finish.
+Keep host paths out of the YAML. `scripts/start-vm.sh` copies this repository into the guest at `/opt/lima_config`. Lima `probes` require `docker` and `uv` after system provisioning, so `limactl start` fails if that setup did not finish.
 
 ### Add, remove, reorder, or toggle a module
 
@@ -125,7 +125,7 @@ Each module record needs:
 - `depends_on`
 - `enabled`
 - `clone` options such as `recurse_submodules` or `depth`
-- `steps` with actions `poetry_install`, `poetry_run`, `docker_build`, `docker_compose_build`, `make`, `command`, or `ensure_python_module`
+- `steps` with actions `docker_build`, `docker_compose_build`, `make`, or `command`
 
 To add a module, append a record and list any sibling dependencies. The runner topologically sorts `depends_on`, so registry order is for humans; helpers still build first.
 
@@ -146,7 +146,13 @@ OPENCRS_INCLUDE_DATASET=1 ./scripts/opencrs-modules
 
 Selecting a module also selects its dependencies. A failed module marks dependents as FAIL. The process exits non-zero if any enabled module fails.
 
-Poetry installs use `--only main` when the installed Poetry supports it, and `--no-dev` otherwise. `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` is set for every Poetry invocation.
+`uv` is the OpenCRS Python and toolchain standard on the VM. Provisioning installs `uv` and uses it to provide Python 3.10 and 3.12. Lima probes check `docker` and `uv`.
+
+Poetry is a temporary compatibility shim for unmodified OpenCRS repositories that still ship `pyproject.toml` Poetry projects. Those repositories run Poetry only through `modules.json` commands such as `uvx --from poetry==1.8.5 poetry install --only main`. The VM definition, `provision.sh`, and `opencrs_lima` runner do not install Poetry and do not depend on it.
+
+To drop Poetry for a module after that repository migrates to `uv`, edit only that module's `steps` in `modules.json`. Replace the `uvx --from poetry==1.8.5 poetry ...` commands with the repository's `uv` commands, for example `uv sync` and `uv run ...`. No `opencrs.yaml` or VM redesign is required. When every module has migrated, no Poetry commands remain in `modules.json`.
+
+`PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` is set for module commands. `{python:3.10}` and `{python:3.12}` in command argv expand through `uv python find`.
 
 `signature_generation` compiles the kernel module with `make` in `dev/kernel-space`. When `/lib/modules/$(uname -r)/build` is missing, provisioning sets `KERNEL_PATH` to an available headers tree. Provisioning and CI never run `insmod`.
 
@@ -154,7 +160,7 @@ Poetry installs use `--only main` when the installed Poetry supports it, and `--
 
 `.github/workflows/ci.yml` runs on every push and pull request.
 
-Job 1 installs Lima, QEMU, and validators, then runs:
+Job 1 installs Lima, QEMU, `uv`, and validators, then runs:
 
 - `limactl validate ./opencrs.yaml`
 - `shellcheck` on `provision.sh`, `scripts/opencrs-modules`, and `scripts/start-vm.sh`

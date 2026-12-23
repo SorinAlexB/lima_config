@@ -38,6 +38,29 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(branches["zeratool_lib"], "master")
         self.assertEqual(branches["signature_generation"], "master")
         self.assertEqual(branches["commons"], "main")
+        actions = {
+            step["action"]
+            for module in manifest["modules"]
+            for step in module["steps"]
+        }
+        self.assertEqual(actions, {"command", "docker_build", "docker_compose_build", "make"})
+        poetry_commands = [
+            step["argv"]
+            for module in manifest["modules"]
+            for step in module["steps"]
+            if step["action"] == "command" and "poetry" in step["argv"]
+        ]
+        self.assertTrue(poetry_commands)
+        for argv in poetry_commands:
+            self.assertEqual(argv[:4], ["uvx", "--from", "poetry==1.8.5", "poetry"])
+        grpc_packages = [
+            item
+            for module in manifest["modules"]
+            for step in module["steps"]
+            for item in step.get("argv", [])
+            if item.startswith("grpcio-tools")
+        ]
+        self.assertEqual(grpc_packages, ["grpcio-tools==1.54.2"])
 
     def test_dependency_order_places_helpers_first(self) -> None:
         manifest = load_manifest(MANIFEST)

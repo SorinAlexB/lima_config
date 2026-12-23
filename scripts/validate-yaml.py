@@ -44,9 +44,11 @@ def main(argv: list[str]) -> int:
     if not isinstance(probes, list) or not probes:
         raise SystemExit("lima probes must verify provisioning")
     probe_text = json.dumps(probes)
-    for needle in ("docker", "poetry"):
+    for needle in ("docker", "uv"):
         if needle not in probe_text:
             raise SystemExit(f"lima probes must check {needle}")
+    if "poetry" in probe_text:
+        raise SystemExit("lima probes must not require poetry")
     print("lima-keys-ok")
     return 0
 

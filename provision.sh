@@ -117,13 +117,6 @@ install_uv() {
   as_target bash -lc 'curl -LsSf https://astral.sh/uv/install.sh | sh'
 }
 
-install_poetry() {
-  if [[ -x "${TARGET_HOME}/.local/bin/poetry" ]]; then
-    return 0
-  fi
-  as_target bash -lc 'curl -sSL https://install.python-poetry.org | python3 - --version 1.8.5'
-}
-
 write_environment() {
   as_root tee /etc/profile.d/opencrs.sh >/dev/null <<'EOF'
 export PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring
@@ -162,7 +155,6 @@ setup_system() {
   fi
   install_uv
   as_target "${TARGET_HOME}/.local/bin/uv" python install 3.10 3.12
-  install_poetry
   ensure_docker_group
   start_docker
   write_environment

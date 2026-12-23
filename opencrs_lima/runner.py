@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -9,7 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from opencrs_lima.manifest import select_modules, topological_order
-from opencrs_lima.poetry import poetry_bin, poetry_env, poetry_install_args, resolve_python
+
+
+PYTHON_PLACEHOLDER = re.compile(r"\{python:([0-9]+\.[0-9]+)\}")
 
 
 class StepError(RuntimeError):
@@ -99,6 +102,48 @@ def write_reports(report: dict[str, Any], directory: Path, basename: str) -> Non
     print(text_path.read_text(encoding="utf-8"), end="")
 
 
+def uv_bin() -> str:
+    found = shutil.which("uv")
+    if found:
+        return found
+    home_uv = Path.home() / ".local" / "bin" / "uv"
+    if home_uv.exists():
+        return str(home_uv)
+    raise FileNotFoundError("uv is not installed")
+
+
+def resolve_python(version: str | None) -> str:
+    if not version:
+        return shutil.which("python3") or "python3"
+    try:
+        uv = uv_bin()
+    except FileNotFoundError:
+        uv = None
+    if uv:
+        result = subprocess.run(
+            [uv, "python", "find", version],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()
+    candidate = shutil.which(f"python{version}")
+    if candidate:
+        return candidate
+    raise FileNotFoundError(f"Python {version} is not available")
+
+
+def command_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(base or os.environ)
+    env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+    local_bin = str(Path.home() / ".local" / "bin")
+    path = env.get("PATH", "")
+    if local_bin not in path.split(":"):
+        env["PATH"] = f"{local_bin}:{path}" if path else local_bin
+    return env
+
+
 class ModuleExecutor:
     def __init__(self, manifest: dict[str, Any], root: Path, dry_run: bool = False) -> None:
         self.manifest = manifest
@@ -156,15 +201,6 @@ class ModuleExecutor:
         if self.dry_run:
             return
         action = step["action"]
-        if action == "poetry_install":
-            self._poetry_install(module, step)
-            return
-        if action == "poetry_run":
-            self._poetry_run(module, step)
-            return
-        if action == "ensure_python_module":
-            self._ensure_python_module(module, step)
-            return
         if action == "docker_build":
             self._run(self._expand_argv(step["argv"]), self._workdir(module, step), module["id"], docker=True)
             return
@@ -180,35 +216,14 @@ class ModuleExecutor:
             self._run(argv, self._workdir(module, step), module["id"], env=env)
             return
         if action == "command":
-            self._run(self._expand_argv(step["argv"]), self._workdir(module, step), module["id"])
+            self._run(
+                self._expand_argv(step["argv"]),
+                self._workdir(module, step),
+                module["id"],
+                docker=bool(step.get("docker")),
+            )
             return
         raise StepError(f"unsupported action {action}")
-
-    def _poetry_install(self, module: dict[str, Any], step: dict[str, Any]) -> None:
-        poetry = poetry_bin()
-        python = resolve_python(step.get("python"))
-        workdir = self.module_dir(module)
-        self._run([poetry, "env", "use", python], workdir, module["id"], env=poetry_env())
-        self._run(poetry_install_args(poetry, step.get("only")), workdir, module["id"], env=poetry_env())
-
-    def _poetry_run(self, module: dict[str, Any], step: dict[str, Any]) -> None:
-        poetry = poetry_bin()
-        argv = [poetry, "run", *self._expand_argv(step["argv"])]
-        self._run(argv, self.module_dir(module), module["id"], env=poetry_env(), docker=True)
-
-    def _ensure_python_module(self, module: dict[str, Any], step: dict[str, Any]) -> None:
-        poetry = poetry_bin()
-        workdir = self.module_dir(module)
-        probe = [poetry, "run", "python3", "-c", f"import {step['module']}"]
-        result = subprocess.run(probe, cwd=workdir, env=poetry_env(), capture_output=True, text=True)
-        if result.returncode == 0:
-            return
-        self._run(
-            [poetry, "run", "pip", "install", step["pip_package"]],
-            workdir,
-            module["id"],
-            env=poetry_env(),
-        )
 
     def _workdir(self, module: dict[str, Any], step: dict[str, Any]) -> Path:
         workdir = step.get("workdir", "module")
@@ -229,6 +244,7 @@ class ModuleExecutor:
             value = item
             for key, replacement in mapping.items():
                 value = value.replace("{" + key + "}", replacement)
+            value = PYTHON_PLACEHOLDER.sub(lambda match: resolve_python(match.group(1)), value)
             expanded.append(value)
         return expanded
 
@@ -254,7 +270,7 @@ class ModuleExecutor:
             result = subprocess.run(
                 command,
                 cwd=cwd,
-                env=env or os.environ.copy(),
+                env=command_env(env),
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -291,4 +307,3 @@ def resolve_kernel_path() -> str | None:
         if candidate.is_dir():
             return str(candidate)
     return None
-

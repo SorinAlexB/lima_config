@@ -8,7 +8,7 @@ from pathlib import Path
 
 from opencrs_lima.cli import main
 from opencrs_lima.manifest import load_manifest
-from opencrs_lima.runner import run_modules, sg_docker_argv
+from opencrs_lima.runner import ModuleExecutor, run_modules, sg_docker_argv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -219,6 +219,46 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(reconstructed.stdout.splitlines(), argv[3:])
         self.assertNotEqual(command[3], " ".join(argv))
 
+    def test_command_step_runs_uvx_poetry_shim(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remotes = tmp_path / "remotes"
+            init_repo(remotes / "alpha")
+            manifest_path = tmp_path / "modules.json"
+            write_manifest(
+                manifest_path,
+                str(remotes),
+                [
+                    {
+                        "id": "alpha",
+                        "repo": "alpha",
+                        "branch": "main",
+                        "depends_on": [],
+                        "enabled": True,
+                        "clone": {"recurse_submodules": False},
+                        "steps": [
+                            {
+                                "action": "command",
+                                "workdir": "module",
+                                "argv": [
+                                    "uvx",
+                                    "--from",
+                                    "poetry==1.8.5",
+                                    "poetry",
+                                    "--version",
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            )
+            report = run_modules(load_manifest(manifest_path), root=tmp_path / "clones", report_dir=tmp_path)
+            self.assertEqual(report["failed"], [])
+            log = (tmp_path / "clones" / "logs" / "alpha.log").read_text(encoding="utf-8")
+            self.assertIn("Poetry", log)
+            self.assertIn("1.8.5", log)
+
 
 if __name__ == "__main__":
     unittest.main()
+

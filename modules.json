@@ -14,9 +14,30 @@
       },
       "steps": [
         {
-          "action": "poetry_install",
-          "python": "3.10",
-          "only": "main"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "env",
+            "use",
+            "{python:3.10}"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "install",
+            "--only",
+            "main"
+          ]
         },
         {
           "action": "docker_build",
@@ -74,9 +95,30 @@
       },
       "steps": [
         {
-          "action": "poetry_install",
-          "python": "3.10",
-          "only": "main"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "env",
+            "use",
+            "{python:3.10}"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "install",
+            "--only",
+            "main"
+          ]
         }
       ]
     },
@@ -93,9 +135,30 @@
       },
       "steps": [
         {
-          "action": "poetry_install",
-          "python": "3.10",
-          "only": "main"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "env",
+            "use",
+            "{python:3.10}"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "install",
+            "--only",
+            "main"
+          ]
         },
         {
           "action": "docker_build",
@@ -113,9 +176,15 @@
           ]
         },
         {
-          "action": "poetry_run",
-          "python": "3.10",
+          "action": "command",
+          "workdir": "module",
+          "docker": true,
           "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "run",
             "dataset",
             "build",
             "--testsuite",
@@ -137,9 +206,30 @@
       },
       "steps": [
         {
-          "action": "poetry_install",
-          "python": "3.10",
-          "only": "main"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "env",
+            "use",
+            "{python:3.10}"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "install",
+            "--only",
+            "main"
+          ]
         }
       ]
     },
@@ -154,9 +244,30 @@
       },
       "steps": [
         {
-          "action": "poetry_install",
-          "python": "3.12",
-          "only": "main"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "env",
+            "use",
+            "{python:3.12}"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "install",
+            "--only",
+            "main"
+          ]
         },
         {
           "action": "docker_build",
@@ -223,9 +334,30 @@
       },
       "steps": [
         {
-          "action": "poetry_install",
-          "python": "3.10",
-          "only": "main"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "env",
+            "use",
+            "{python:3.10}"
+          ]
+        },
+        {
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "install",
+            "--only",
+            "main"
+          ]
         },
         {
           "action": "docker_build",
@@ -241,15 +373,29 @@
           ]
         },
         {
-          "action": "ensure_python_module",
-          "python": "3.10",
-          "module": "grpc_tools",
-          "pip_package": "grpcio-tools==1.54.2"
+          "action": "command",
+          "workdir": "module",
+          "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "run",
+            "pip",
+            "install",
+            "grpcio-tools==1.54.2"
+          ]
         },
         {
-          "action": "poetry_run",
-          "python": "3.10",
+          "action": "command",
+          "workdir": "module",
+          "docker": true,
           "argv": [
+            "uvx",
+            "--from",
+            "poetry==1.8.5",
+            "poetry",
+            "run",
             "python3",
             "-m",
             "grpc_tools.protoc",

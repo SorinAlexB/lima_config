@@ -12,13 +12,10 @@ class ManifestError(ValueError):
 
 REQUIRED_MODULE_KEYS = ("id", "repo", "branch", "depends_on", "enabled", "steps")
 ALLOWED_ACTIONS = {
-    "poetry_install",
-    "poetry_run",
     "docker_build",
     "docker_compose_build",
     "make",
     "command",
-    "ensure_python_module",
 }
 
 
@@ -96,18 +93,12 @@ def _validate_step(module_id: str, step_index: int, step: Any) -> None:
     action = step.get("action")
     if action not in ALLOWED_ACTIONS:
         raise ManifestError(f"{module_id}.steps[{step_index}] has unknown action {action!r}")
-    if action in {"poetry_run", "docker_build", "command"}:
+    if action in {"docker_build", "command"}:
         argv = step.get("argv")
         if not isinstance(argv, list) or not argv or any(not isinstance(item, str) for item in argv):
             raise ManifestError(f"{module_id}.steps[{step_index}].argv must be a non-empty string list")
-    if action == "poetry_install":
-        if step.get("only") not in {None, "main"}:
-            raise ManifestError(f"{module_id}.steps[{step_index}].only must be main when set")
-    if action == "ensure_python_module":
-        if not isinstance(step.get("module"), str) or not isinstance(step.get("pip_package"), str):
-            raise ManifestError(
-                f"{module_id}.steps[{step_index}] ensure_python_module requires module and pip_package"
-            )
+    if "docker" in step and not isinstance(step["docker"], bool):
+        raise ManifestError(f"{module_id}.steps[{step_index}].docker must be a boolean")
 
 
 def module_map(modules: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
