@@ -1,0 +1,22 @@
+minimumLimaVersion: "2.0.0"
+
+arch: "x86_64"
+
+base:
+- template:_images/ubuntu-24.04
+
+memory: "4GiB"
+disk: "60GiB"
+
+provision:
+- mode: system
+  file: provision.sh
+
+probes:
+- script: |
+    #!/bin/bash
+    set -euxo pipefail
+    command -v docker >/dev/null
+    docker buildx version >/dev/null
+    test -x "${HOME}/.local/bin/uv"
+  hint: See /var/log/cloud-init-output.log
