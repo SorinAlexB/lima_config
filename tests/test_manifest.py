@@ -38,6 +38,12 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(branches["zeratool_lib"], "master")
         self.assertEqual(branches["signature_generation"], "master")
         self.assertEqual(branches["commons"], "main")
+        commons = next(module for module in manifest["modules"] if module["id"] == "commons")
+        docker_steps = [step for step in commons["steps"] if step["action"] == "docker_build"]
+        self.assertEqual(len(docker_steps), 3)
+        for step in docker_steps:
+            self.assertEqual(step["workdir"], "module")
+            self.assertTrue(any(item.startswith("commons/") for item in step["argv"]))
         actions = {
             step["action"]
             for module in manifest["modules"]

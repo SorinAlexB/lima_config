@@ -154,7 +154,9 @@ To drop Poetry for a module after that repository migrates to `uv`, edit only th
 
 `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` is set for module commands. `{python:3.10}` and `{python:3.12}` in command argv expand through `uv python find`.
 
-`signature_generation` compiles the kernel module with `make` in `dev/kernel-space`. When `/lib/modules/$(uname -r)/build` is missing, provisioning sets `KERNEL_PATH` to an available headers tree. Provisioning and CI never run `insmod`.
+`signature_generation` compiles the kernel module with `make` in `dev/kernel-space`. When `/lib/modules/$(uname -r)/build` is missing, provisioning sets `KERNEL_PATH` to an available headers tree. The runner sets `PWD` to the step workdir so kernel Makefiles that use `M=$(PWD)` compile in that directory. Provisioning and CI never run `insmod`.
+
+Commons Docker builds run from the commons checkout, matching the repository README paths `commons/ghidra/docker` and `commons/qbdi/docker`. Provisioning installs `docker-buildx` and sets `DOCKER_BUILDKIT=1` so images that use BuildKit Dockerfile features can build.
 
 ### How CI validates changes
 

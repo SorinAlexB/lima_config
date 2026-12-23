@@ -137,6 +137,7 @@ def resolve_python(version: str | None) -> str:
 def command_env(base: dict[str, str] | None = None) -> dict[str, str]:
     env = dict(base or os.environ)
     env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+    env["DOCKER_BUILDKIT"] = "1"
     local_bin = str(Path.home() / ".local" / "bin")
     path = env.get("PATH", "")
     if local_bin not in path.split(":"):
@@ -264,13 +265,15 @@ class ModuleExecutor:
             command = self._docker_command(argv)
         log_path = self.log_dir / f"{module_id}.log"
         self.log_dir.mkdir(parents=True, exist_ok=True)
+        run_env = command_env(env)
+        run_env["PWD"] = str(cwd.resolve())
         with log_path.open("a", encoding="utf-8") as log_file:
             log_file.write(f"$ {' '.join(command)}\n")
             log_file.flush()
             result = subprocess.run(
                 command,
                 cwd=cwd,
-                env=command_env(env),
+                env=run_env,
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 text=True,

@@ -124,6 +124,7 @@ install_uv() {
 write_environment() {
   as_root tee /etc/profile.d/opencrs.sh >/dev/null <<'EOF'
 export PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring
+export DOCKER_BUILDKIT=1
 export PATH="$HOME/.local/bin:$PATH"
 EOF
 }
@@ -148,7 +149,8 @@ setup_system() {
     python3-venv \
     python-is-python3 \
     docker.io \
-    docker-compose-v2
+    docker-compose-v2 \
+    docker-buildx
   if pkg_installed "${kernel_headers}"; then
     :
   else
@@ -207,6 +209,7 @@ resolve_kernel_path() {
 setup_modules() {
   export PATH="${HOME}/.local/bin:${PATH}"
   export PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring
+  export DOCKER_BUILDKIT=1
   export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
   local kernel_path
   if kernel_path="$(resolve_kernel_path)"; then

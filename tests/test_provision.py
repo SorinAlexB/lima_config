@@ -85,6 +85,11 @@ class ProvisionUserTests(unittest.TestCase):
         self.assertNotIn("FALLTHROUGH", result.stdout)
         self.assertEqual(result.stderr, "")
 
+    def test_system_packages_include_docker_buildx(self) -> None:
+        text = (ROOT / "provision.sh").read_text(encoding="utf-8")
+        self.assertIn("docker-buildx", text)
+        self.assertIn("DOCKER_BUILDKIT=1", text)
+
 
 if __name__ == "__main__":
     unittest.main()

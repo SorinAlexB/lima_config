@@ -258,6 +258,47 @@ class RunnerTests(unittest.TestCase):
             self.assertIn("Poetry", log)
             self.assertIn("1.8.5", log)
 
+    def test_make_step_sets_pwd_to_workdir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remotes = tmp_path / "remotes"
+            init_repo(remotes / "kmod")
+            kernel_dir = remotes / "kmod" / "dev" / "kernel-space"
+            kernel_dir.mkdir(parents=True)
+            (kernel_dir / "Makefile").write_text(
+                "all:\n\tprintf '%s\\n' \"$(PWD)\" > pwd.txt\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "add", "dev"], cwd=remotes / "kmod", check=True)
+            subprocess.run(
+                ["git", "commit", "-m", "makefile"],
+                cwd=remotes / "kmod",
+                check=True,
+                capture_output=True,
+            )
+            manifest_path = tmp_path / "modules.json"
+            write_manifest(
+                manifest_path,
+                str(remotes),
+                [
+                    {
+                        "id": "kmod",
+                        "repo": "kmod",
+                        "branch": "main",
+                        "depends_on": [],
+                        "enabled": True,
+                        "clone": {"recurse_submodules": False},
+                        "steps": [{"action": "make", "workdir": "dev/kernel-space"}],
+                    }
+                ],
+            )
+            report = run_modules(load_manifest(manifest_path), root=tmp_path / "clones", report_dir=tmp_path)
+            self.assertEqual(report["failed"], [])
+            recorded = (tmp_path / "clones" / "kmod" / "dev" / "kernel-space" / "pwd.txt").read_text(
+                encoding="utf-8"
+            ).strip()
+            self.assertEqual(recorded, str((tmp_path / "clones" / "kmod" / "dev" / "kernel-space").resolve()))
+
 
 if __name__ == "__main__":
     unittest.main()

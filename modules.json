@@ -41,7 +41,7 @@
         },
         {
           "action": "docker_build",
-          "workdir": "parent",
+          "workdir": "module",
           "argv": [
             "docker",
             "build",
@@ -54,7 +54,7 @@
         },
         {
           "action": "docker_build",
-          "workdir": "parent",
+          "workdir": "module",
           "argv": [
             "docker",
             "build",
@@ -69,7 +69,7 @@
         },
         {
           "action": "docker_build",
-          "workdir": "parent",
+          "workdir": "module",
           "argv": [
             "docker",
             "build",

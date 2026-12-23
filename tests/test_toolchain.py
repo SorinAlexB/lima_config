@@ -40,6 +40,7 @@ class ToolchainTests(unittest.TestCase):
         lima = yaml.safe_load((ROOT / "opencrs.yaml").read_text(encoding="utf-8"))
         probe_text = json.dumps(lima["probes"])
         self.assertIn("docker", probe_text)
+        self.assertIn("buildx", probe_text)
         self.assertIn("uv", probe_text)
         self.assertNotIn("poetry", probe_text)
         result = subprocess.run(

@@ -17,5 +17,6 @@ probes:
     #!/bin/bash
     set -euxo pipefail
     command -v docker >/dev/null
+    docker buildx version >/dev/null
     test -x "${HOME}/.local/bin/uv"
   hint: See /var/log/cloud-init-output.log
