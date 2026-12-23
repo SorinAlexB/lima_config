@@ -45,7 +45,7 @@ limactl shell opencrs
 ```bash
 sudo apt-get update
 sudo apt-get install -y qemu-system-x86 qemu-utils ovmf
-VERSION=$(curl -fsSL https://api.github.com/repos/lima-vm/lima/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+VERSION=v2.3.1
 curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-${VERSION#v}-Linux-$(uname -m).tar.gz" | sudo tar Cxz /usr/local
 curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-additional-guestagents-${VERSION#v}-Linux-$(uname -m).tar.gz" | sudo tar Cxz /usr/local
 sudo usermod -aG kvm "$USER"
@@ -113,7 +113,7 @@ Edit `opencrs.yaml`:
 - `base` selects the Lima image template
 - `arch` must stay `x86_64` for the current OpenCRS i386/amd64 toolchain
 
-Keep host paths out of the YAML. `scripts/start-vm.sh` copies this repository into the guest at `/opt/lima_config`.
+Keep host paths out of the YAML. `scripts/start-vm.sh` copies this repository into the guest at `/opt/lima_config`. Lima `probes` require `docker`, `poetry`, and `uv` after system provisioning, so `limactl start` fails if that setup did not finish.
 
 ### Add, remove, reorder, or toggle a module
 
@@ -148,7 +148,7 @@ Selecting a module also selects its dependencies. A failed module marks dependen
 
 Poetry installs use `--only main` when the installed Poetry supports it, and `--no-dev` otherwise. `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` is set for every Poetry invocation.
 
-`signature_generation` compiles the kernel module with `make` in `dev/kernel-space`. Provisioning and CI never run `insmod`.
+`signature_generation` compiles the kernel module with `make` in `dev/kernel-space`. When `/lib/modules/$(uname -r)/build` is missing, provisioning sets `KERNEL_PATH` to an available headers tree. Provisioning and CI never run `insmod`.
 
 ### How CI validates changes
 
@@ -161,6 +161,6 @@ Job 1 installs Lima, QEMU, and validators, then runs:
 - YAML/JSON validation
 - `python3 -m unittest discover -s tests -v`
 
-Job 2 reclaims runner disk, installs Lima >= 2.0.0 with QEMU and OVMF, enables `/dev/kvm` when present, runs `scripts/start-vm.sh` to boot the guest and build OpenCRS modules, writes the per-module report to the GitHub step summary, and uploads logs as `opencrs-lima-logs`.
+Job 2 reclaims runner disk, installs Lima v2.3.1 with QEMU and OVMF, enables `/dev/kvm` when present, runs `scripts/start-vm.sh` to boot the guest and build OpenCRS modules, writes the per-module report to the GitHub step summary, and uploads logs as `opencrs-lima-logs`. The fail-gate step runs with `if: always()` and fails cleanly when `module-report.json` is missing or empty.
 
 `OPENCRS_INCLUDE_DATASET` stays unset in CI so the 54k-ELF dataset is skipped unless a workflow or local run opts in.

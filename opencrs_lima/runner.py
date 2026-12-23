@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -172,7 +173,11 @@ class ModuleExecutor:
             return
         if action == "make":
             argv = ["make", *step.get("args", [])]
-            self._run(argv, self._workdir(module, step), module["id"])
+            env = os.environ.copy()
+            kernel_path = resolve_kernel_path()
+            if kernel_path:
+                env["KERNEL_PATH"] = kernel_path
+            self._run(argv, self._workdir(module, step), module["id"], env=env)
             return
         if action == "command":
             self._run(self._expand_argv(step["argv"]), self._workdir(module, step), module["id"])
@@ -262,6 +267,28 @@ class ModuleExecutor:
         if probe.returncode == 0:
             return argv
         if shutil.which("sg"):
-            quoted = " ".join(subprocess.list2cmdline([part]) for part in argv)
-            return ["sg", "docker", "-c", quoted]
+            return sg_docker_argv(argv)
         return argv
+
+
+def sg_docker_argv(argv: list[str]) -> list[str]:
+    return ["sg", "docker", "-c", shlex.join(argv)]
+
+
+def resolve_kernel_path() -> str | None:
+    existing = os.environ.get("KERNEL_PATH")
+    if existing and Path(existing).is_dir():
+        return existing
+    release = os.uname().release
+    candidates = [
+        Path(f"/lib/modules/{release}/build"),
+        Path(f"/usr/src/linux-headers-{release}"),
+    ]
+    src = Path("/usr/src")
+    if src.is_dir():
+        candidates.extend(sorted(path for path in src.glob("linux-headers-*") if path.is_dir()))
+    for candidate in candidates:
+        if candidate.is_dir():
+            return str(candidate)
+    return None
+

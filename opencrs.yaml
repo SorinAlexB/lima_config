@@ -18,3 +18,12 @@ provision:
     if [[ -x /opt/lima_config/provision.sh && -f /opt/lima_config/modules.json ]]; then
       /opt/lima_config/provision.sh --modules
     fi
+
+probes:
+- script: |
+    #!/bin/bash
+    set -euxo pipefail
+    command -v docker >/dev/null
+    test -x "${HOME}/.local/bin/poetry"
+    test -x "${HOME}/.local/bin/uv"
+  hint: See /var/log/cloud-init-output.log

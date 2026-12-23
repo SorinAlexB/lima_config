@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-utils ovmf shellcheck python3-yaml
-          VERSION=$(curl -fsSL https://api.github.com/repos/lima-vm/lima/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          VERSION=v2.3.1
           curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
           curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-additional-guestagents-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
           limactl --version
@@ -56,7 +56,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-utils ovmf
-          VERSION=$(curl -fsSL https://api.github.com/repos/lima-vm/lima/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')
+          VERSION=v2.3.1
           curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
           curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-additional-guestagents-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -73,14 +73,14 @@ jobs:
         if: always()
         run: |
           mkdir -p artifacts
-          limactl shell opencrs -- bash -lc 'cat "$HOME/open-crs/module-report.txt"' | tee artifacts/module-report.txt || true
-          limactl shell opencrs -- bash -lc 'cat "$HOME/open-crs/module-report.json"' > artifacts/module-report.json || true
-          limactl shell opencrs -- bash -lc 'tar -C "$HOME/open-crs" -czf - logs module-report.txt module-report.json' > artifacts/opencrs-logs.tgz || true
+          limactl shell opencrs -- bash -lc 'cat "$HOME/open-crs/module-report.txt"' | tee artifacts/module-report.txt
+          limactl shell opencrs -- bash -lc 'cat "$HOME/open-crs/module-report.json"' > artifacts/module-report.json
+          limactl shell opencrs -- bash -lc 'tar -C "$HOME/open-crs" -czf - logs module-report.txt module-report.json' > artifacts/opencrs-logs.tgz
           {
             echo "## OpenCRS module report"
             echo
             echo '```'
-            cat artifacts/module-report.txt || true
+            cat artifacts/module-report.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -93,11 +93,20 @@ jobs:
           if-no-files-found: warn
 
       - name: Fail when any enabled module failed
+        if: always()
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
-          report = json.loads(Path("artifacts/module-report.json").read_text(encoding="utf-8"))
+          path = Path("artifacts/module-report.json")
+          if not path.is_file() or path.stat().st_size == 0:
+              raise SystemExit("module-report.json is missing or empty")
+          try:
+              report = json.loads(path.read_text(encoding="utf-8"))
+          except json.JSONDecodeError as exc:
+              raise SystemExit(f"module-report.json is not valid JSON: {exc}") from exc
+          if not isinstance(report, dict):
+              raise SystemExit("module-report.json must contain an object")
           failed = report.get("failed") or []
           if failed:
               raise SystemExit("failed modules: " + ", ".join(failed))

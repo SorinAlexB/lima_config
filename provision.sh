@@ -48,6 +48,10 @@ resolve_target_user() {
 
 TARGET_USER="$(resolve_target_user)"
 TARGET_HOME="$(getent passwd "${TARGET_USER}" | cut -d: -f6)"
+if ! [[ -n "${TARGET_USER}" && -n "${TARGET_HOME}" ]]; then
+  printf '%s\n' "unable to resolve TARGET_USER and TARGET_HOME" >&2
+  exit 1
+fi
 
 as_root() {
   if [[ "$(id -u)" -eq 0 ]]; then
@@ -99,8 +103,11 @@ start_docker() {
     return 0
   fi
   if command -v service >/dev/null 2>&1; then
-    as_root service docker start || true
+    as_root service docker start
+    return 0
   fi
+  printf '%s\n' "docker service manager is unavailable" >&2
+  return 1
 }
 
 install_uv() {
@@ -165,16 +172,52 @@ docker_ready() {
   docker info >/dev/null 2>&1
 }
 
+docker_permission_denied() {
+  local output
+  output="$(docker info 2>&1 || true)"
+  [[ "${output}" == *"permission denied"* ]]
+}
+
 user_in_docker_group() {
-  id -nG | tr ' ' '\n' | grep -qx docker
+  id -nG "${TARGET_USER}" | tr ' ' '\n' | grep -qx docker
+}
+
+resolve_kernel_path() {
+  local release candidate
+  if [[ -n "${KERNEL_PATH:-}" && -d "${KERNEL_PATH}" ]]; then
+    printf '%s\n' "${KERNEL_PATH}"
+    return 0
+  fi
+  release="$(uname -r)"
+  candidate="/lib/modules/${release}/build"
+  if [[ -d "${candidate}" ]]; then
+    printf '%s\n' "${candidate}"
+    return 0
+  fi
+  candidate="/usr/src/linux-headers-${release}"
+  if [[ -d "${candidate}" ]]; then
+    printf '%s\n' "${candidate}"
+    return 0
+  fi
+  for candidate in /usr/src/linux-headers-*; do
+    if [[ -d "${candidate}" ]]; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+  return 1
 }
 
 setup_modules() {
   export PATH="${HOME}/.local/bin:${PATH}"
   export PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring
   export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
-  if ! docker_ready; then
-    start_docker || true
+  local kernel_path
+  if kernel_path="$(resolve_kernel_path)"; then
+    export KERNEL_PATH="${kernel_path}"
+  fi
+  if ! docker_ready && ! docker_permission_denied; then
+    start_docker
   fi
   if ! docker_ready && [[ "${OPENCRS_DOCKER_SG:-}" != "1" ]] && command -v sg >/dev/null 2>&1 && user_in_docker_group; then
     export OPENCRS_DOCKER_SG=1
@@ -207,6 +250,7 @@ case "${MODE}" in
         OPENCRS_MODULES="${OPENCRS_MODULES:-}" \
         OPENCRS_SKIP_MODULES="${OPENCRS_SKIP_MODULES:-}" \
         OPENCRS_ROOT="${OPENCRS_ROOT:-}" \
+        KERNEL_PATH="${KERNEL_PATH:-}" \
         "${ROOT}/provision.sh" --modules "${PASSTHRU[@]}"
     else
       setup_modules

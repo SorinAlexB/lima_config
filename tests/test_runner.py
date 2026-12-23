@@ -8,7 +8,7 @@ from pathlib import Path
 
 from opencrs_lima.cli import main
 from opencrs_lima.manifest import load_manifest
-from opencrs_lima.runner import run_modules
+from opencrs_lima.runner import run_modules, sg_docker_argv
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -194,6 +194,30 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(code, 1)
             payload = json.loads((Path(tmp) / "module-report.json").read_text(encoding="utf-8"))
             self.assertEqual(payload["failed"], ["broken"])
+
+    def test_sg_docker_quoting_preserves_shell_metacharacters(self) -> None:
+        argv = [
+            "python3",
+            "-c",
+            "import sys; print('\\n'.join(sys.argv[1:]))",
+            "$HOME",
+            "a b",
+            "x;y",
+            "foo$bar",
+            "`uname`",
+            "$(id)",
+            'quote"here',
+        ]
+        command = sg_docker_argv(argv)
+        self.assertEqual(command[:3], ["sg", "docker", "-c"])
+        reconstructed = subprocess.run(
+            ["bash", "-c", command[3]],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(reconstructed.stdout.splitlines(), argv[3:])
+        self.assertNotEqual(command[3], " ".join(argv))
 
 
 if __name__ == "__main__":

@@ -40,6 +40,13 @@ def main(argv: list[str]) -> int:
     for key, expected in required.items():
         if lima.get(key) != expected:
             raise SystemExit(f"lima {key} must be {expected}")
+    probes = lima.get("probes")
+    if not isinstance(probes, list) or not probes:
+        raise SystemExit("lima probes must verify provisioning")
+    probe_text = json.dumps(probes)
+    for needle in ("docker", "poetry"):
+        if needle not in probe_text:
+            raise SystemExit(f"lima probes must check {needle}")
     print("lima-keys-ok")
     return 0
 
