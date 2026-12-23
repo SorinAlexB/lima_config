@@ -72,6 +72,28 @@ class ToolchainTests(unittest.TestCase):
             with self.assertRaises(ManifestError):
                 load_manifest(path)
 
+    def test_grpc_tools_protoc_imports_with_setuptools_lt_81(self) -> None:
+        uv = shutil.which("uv") or str(Path.home() / ".local" / "bin" / "uv")
+        result = subprocess.run(
+            [
+                uv,
+                "run",
+                "--python",
+                "3.10",
+                "--with",
+                "grpcio-tools==1.54.2",
+                "--with",
+                "setuptools<81",
+                "python",
+                "-c",
+                "import grpc_tools.protoc",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_uvx_poetry_shim_runs(self) -> None:
         result = subprocess.run(
             [uvx_bin(), "--from", "poetry==1.8.5", "poetry", "--version"],

@@ -383,7 +383,8 @@
             "run",
             "pip",
             "install",
-            "grpcio-tools==1.54.2"
+            "grpcio-tools==1.54.2",
+            "setuptools<81"
           ]
         },
         {

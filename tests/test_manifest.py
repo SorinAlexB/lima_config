@@ -67,6 +67,13 @@ class ManifestTests(unittest.TestCase):
             if item.startswith("grpcio-tools")
         ]
         self.assertEqual(grpc_packages, ["grpcio-tools==1.54.2"])
+        aeg = next(module for module in manifest["modules"] if module["id"] == "automatic_exploit_generation")
+        grpc_install = next(
+            step["argv"]
+            for step in aeg["steps"]
+            if step["action"] == "command" and "grpcio-tools==1.54.2" in step["argv"]
+        )
+        self.assertIn("setuptools<81", grpc_install)
 
     def test_dependency_order_places_helpers_first(self) -> None:
         manifest = load_manifest(MANIFEST)
