@@ -26,10 +26,10 @@ jobs:
           limactl --version
 
       - name: Validate Lima configuration
-        run: limactl validate ./lima/opencrs.yaml
+        run: limactl validate ./opencrs.yaml
 
       - name: Shellcheck
-        run: shellcheck provision.sh scripts/opencrs-modules
+        run: shellcheck provision.sh scripts/opencrs-modules scripts/start-vm.sh
 
       - name: Validate YAML and manifest JSON
         run: python3 scripts/validate-yaml.py
@@ -65,13 +65,9 @@ jobs:
           ls -l /dev/kvm || true
           limactl --version
 
-      - name: Boot and provision Lima VM
+      - name: Boot Lima VM and build OpenCRS modules
         run: |
-          limactl start --name=opencrs --tty=false ./lima/opencrs.yaml
-
-      - name: Re-run OpenCRS module builds
-        run: |
-          limactl shell opencrs -- /opt/lima_config/provision.sh --modules
+          ./scripts/start-vm.sh
 
       - name: Publish module summary
         if: always()

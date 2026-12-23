@@ -183,6 +183,15 @@ setup_modules() {
   python3 -m opencrs_lima --manifest "${ROOT}/modules.json" "${PASSTHRU[@]}"
 }
 
+if [[ ! -f "${ROOT}/modules.json" && "${MODE}" != "modules" ]]; then
+  MODE="system"
+fi
+
+if [[ "${MODE}" == "modules" && ! -f "${ROOT}/modules.json" ]]; then
+  printf '%s\n' "modules.json is missing next to provision.sh" >&2
+  exit 1
+fi
+
 case "${MODE}" in
   system)
     setup_system

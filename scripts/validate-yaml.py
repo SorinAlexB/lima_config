@@ -16,7 +16,7 @@ def load_yaml(path: Path) -> object:
 def main(argv: list[str]) -> int:
     root = Path(__file__).resolve().parents[1]
     paths = [Path(item) for item in argv[1:]] or [
-        root / "lima" / "opencrs.yaml",
+        root / "opencrs.yaml",
         root / ".github" / "workflows" / "ci.yml",
     ]
     for path in paths:
@@ -28,7 +28,7 @@ def main(argv: list[str]) -> int:
     if not isinstance(manifest, dict) or "modules" not in manifest:
         raise SystemExit("modules.json is missing modules")
     print("json-ok modules.json")
-    lima = load_yaml(root / "lima" / "opencrs.yaml")
+    lima = load_yaml(root / "opencrs.yaml")
     if not isinstance(lima, dict):
         raise SystemExit("lima config must be a mapping")
     required = {

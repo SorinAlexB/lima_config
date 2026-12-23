@@ -8,11 +8,12 @@ The guest is Ubuntu 24.04 LTS on `x86_64` with a 4 GiB memory limit and a 60 GiB
 
 | Path | Role |
 | --- | --- |
-| `lima/opencrs.yaml` | Lima VM definition |
+| `opencrs.yaml` | Lima VM definition |
 | `modules.json` | Module registry: repos, branches, dependencies, clone options, build steps |
 | `provision.sh` | Idempotent system setup and module runner entrypoint |
 | `opencrs_lima/` | Manifest parser, dependency ordering, module runner, PASS/FAIL/SKIP reports |
 | `scripts/opencrs-modules` | CLI wrapper around `python3 -m opencrs_lima` |
+| `scripts/start-vm.sh` | Starts the VM, copies this repository to `/opt/lima_config`, and runs module setup |
 | `scripts/validate-yaml.py` | YAML/JSON and Lima key checks |
 | `tests/` | Manifest and runner behavior tests |
 | `.github/workflows/ci.yml` | Static checks plus Lima VM module builds |
@@ -25,7 +26,7 @@ OpenCRS builds i386 ELF binaries, 32-bit Ubuntu 18.04 images, AFL++ i386 QEMU, Q
 
 ```bash
 brew install lima
-limactl start --name=opencrs ./lima/opencrs.yaml
+./scripts/start-vm.sh
 limactl shell opencrs
 ```
 
@@ -35,7 +36,7 @@ Install Lima the same way. The VM is still `x86_64`, so QEMU emulates the guest.
 
 ```bash
 brew install lima
-limactl start --name=opencrs ./lima/opencrs.yaml
+./scripts/start-vm.sh
 limactl shell opencrs
 ```
 
@@ -48,7 +49,7 @@ VERSION=$(curl -fsSL https://api.github.com/repos/lima-vm/lima/releases/latest |
 curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-${VERSION#v}-Linux-$(uname -m).tar.gz" | sudo tar Cxz /usr/local
 curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-additional-guestagents-${VERSION#v}-Linux-$(uname -m).tar.gz" | sudo tar Cxz /usr/local
 sudo usermod -aG kvm "$USER"
-limactl start --name=opencrs ./lima/opencrs.yaml
+./scripts/start-vm.sh
 limactl shell opencrs
 ```
 
@@ -58,7 +59,7 @@ KVM is used when `/dev/kvm` is available. Without KVM, Lima falls back to softwa
 
 ```powershell
 winget install Lima.Lima
-limactl start --name=opencrs .\lima\opencrs.yaml
+bash ./scripts/start-vm.sh
 limactl shell opencrs
 ```
 
@@ -79,7 +80,7 @@ cd lima_config
 ## Launch and lifecycle
 
 ```bash
-limactl start --name=opencrs ./lima/opencrs.yaml
+./scripts/start-vm.sh
 limactl shell opencrs
 limactl stop opencrs
 limactl delete opencrs
@@ -105,14 +106,14 @@ Reports are written to `~/open-crs/module-report.txt` and `~/open-crs/module-rep
 
 ### Change disk, RAM, or base image
 
-Edit `lima/opencrs.yaml`:
+Edit `opencrs.yaml`:
 
 - `memory` sets the RAM limit
 - `disk` sets the sparse disk limit
 - `base` selects the Lima image template
 - `arch` must stay `x86_64` for the current OpenCRS i386/amd64 toolchain
 
-Keep host paths out of the YAML. The guest mounts this repository at `/opt/lima_config` through `{{.Dir}}`.
+Keep host paths out of the YAML. `scripts/start-vm.sh` copies this repository into the guest at `/opt/lima_config`.
 
 ### Add, remove, reorder, or toggle a module
 
@@ -155,11 +156,11 @@ Poetry installs use `--only main` when the installed Poetry supports it, and `--
 
 Job 1 installs Lima, QEMU, and validators, then runs:
 
-- `limactl validate ./lima/opencrs.yaml`
-- `shellcheck` on `provision.sh` and `scripts/opencrs-modules`
+- `limactl validate ./opencrs.yaml`
+- `shellcheck` on `provision.sh`, `scripts/opencrs-modules`, and `scripts/start-vm.sh`
 - YAML/JSON validation
 - `python3 -m unittest discover -s tests -v`
 
-Job 2 reclaims runner disk, installs Lima >= 2.0.0 with QEMU and OVMF, enables `/dev/kvm` when present, boots `lima/opencrs.yaml`, rebuilds OpenCRS modules inside the guest, writes the per-module report to the GitHub step summary, and uploads logs as `opencrs-lima-logs`.
+Job 2 reclaims runner disk, installs Lima >= 2.0.0 with QEMU and OVMF, enables `/dev/kvm` when present, runs `scripts/start-vm.sh` to boot the guest and build OpenCRS modules, writes the per-module report to the GitHub step summary, and uploads logs as `opencrs-lima-logs`.
 
 `OPENCRS_INCLUDE_DATASET` stays unset in CI so the 54k-ELF dataset is skipped unless a workflow or local run opts in.

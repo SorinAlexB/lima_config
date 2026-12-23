@@ -1,0 +1,20 @@
+minimumLimaVersion: "2.0.0"
+
+arch: "x86_64"
+
+base:
+- template:_images/ubuntu-24.04
+
+memory: "4GiB"
+disk: "60GiB"
+
+provision:
+- mode: system
+  file: provision.sh
+- mode: user
+  script: |
+    #!/bin/bash
+    set -euo pipefail
+    if [[ -x /opt/lima_config/provision.sh && -f /opt/lima_config/modules.json ]]; then
+      /opt/lima_config/provision.sh --modules
+    fi
