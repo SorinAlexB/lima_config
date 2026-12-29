@@ -1,0 +1,119 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Static and unit checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Lima QEMU and validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf shellcheck python3-yaml
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          VERSION=v2.3.1
+          curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
+          curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-additional-guestagents-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
+          limactl --version
+
+      - name: Validate Lima configuration
+        run: limactl validate ./opencrs.yaml
+
+      - name: Shellcheck
+        run: shellcheck provision.sh scripts/opencrs-modules scripts/start-vm.sh
+
+      - name: Validate YAML and manifest JSON
+        run: python3 scripts/validate-yaml.py
+
+      - name: Run manifest and runner tests
+        run: python3 -m unittest discover -s tests -v
+
+  lima-build:
+    name: Lima VM and OpenCRS module builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    needs: static
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Reclaim runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af || true
+          df -h
+
+      - name: Install Lima QEMU OVMF and enable KVM
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils ovmf
+          VERSION=v2.3.1
+          curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
+          curl -fsSL "https://github.com/lima-vm/lima/releases/download/${VERSION}/lima-additional-guestagents-${VERSION#v}-Linux-x86_64.tar.gz" | sudo tar Cxz /usr/local
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || true
+          limactl --version
+
+      - name: Boot Lima VM and build OpenCRS modules
+        run: |
+          ./scripts/start-vm.sh
+
+      - name: Publish module summary
+        if: always()
+        run: |
+          mkdir -p artifacts
+          limactl shell opencrs -- bash -lc 'cat "$HOME/open-crs/module-report.txt"' | tee artifacts/module-report.txt
+          limactl shell opencrs -- bash -lc 'cat "$HOME/open-crs/module-report.json"' > artifacts/module-report.json
+          limactl shell opencrs -- bash -lc 'tar -C "$HOME/open-crs" -czf - logs module-report.txt module-report.json' > artifacts/opencrs-logs.tgz
+          {
+            echo "## OpenCRS module report"
+            echo
+            echo '```'
+            cat artifacts/module-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencrs-lima-logs
+          path: artifacts
+          if-no-files-found: warn
+
+      - name: Fail when any enabled module failed
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("artifacts/module-report.json")
+          if not path.is_file() or path.stat().st_size == 0:
+              raise SystemExit("module-report.json is missing or empty")
+          try:
+              report = json.loads(path.read_text(encoding="utf-8"))
+          except json.JSONDecodeError as exc:
+              raise SystemExit(f"module-report.json is not valid JSON: {exc}") from exc
+          if not isinstance(report, dict):
+              raise SystemExit("module-report.json must contain an object")
+          failed = report.get("failed") or []
+          if failed:
+              raise SystemExit("failed modules: " + ", ".join(failed))
+          PY
