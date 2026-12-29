@@ -180,10 +180,8 @@ class ModuleExecutor:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         if (destination / ".git").exists():
             self._git(["-C", str(destination), "remote", "set-url", "origin", url], module["id"])
-            fetch = ["-C", str(destination), "fetch", "--prune", "origin"]
-            if depth:
-                fetch.extend(["--depth", str(depth)])
-            self._git(fetch, module["id"])
+            # Reapplying --depth can cut off the ancestry needed for --ff-only.
+            self._git(["-C", str(destination), "fetch", "--prune", "origin"], module["id"])
             self._git(["-C", str(destination), "checkout", branch], module["id"])
             pull = ["-C", str(destination), "pull", "--ff-only", "origin", branch]
             self._git(pull, module["id"])

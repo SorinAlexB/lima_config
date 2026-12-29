@@ -133,6 +133,36 @@ class RunnerTests(unittest.TestCase):
             log = (root / "logs" / "alpha.log").read_text(encoding="utf-8")
             self.assertIn("print('alpha')", log)
 
+    def test_shallow_clone_fast_forwards_after_upstream_commits(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote = root / "remotes" / "dataset"
+            init_repo(remote)
+            module = {"id": "dataset", "repo": "dataset", "branch": "main", "clone": {"depth": 1}}
+            # Git ignores --depth for plain local paths.
+            executor = ModuleExecutor({"clone_base": remote.parent.as_uri()}, root / "clones")
+            checkout = executor.module_dir(module)
+
+            def upstream_commit(message: str) -> None:
+                subprocess.run(
+                    ["git", "commit", "--allow-empty", "-m", message],
+                    cwd=remote,
+                    check=True,
+                    capture_output=True,
+                )
+
+            def commit_count() -> int:
+                return int(subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=checkout))
+
+            upstream_commit("baseline")
+            executor.clone_or_update(module)
+            self.assertEqual(commit_count(), 1)
+
+            upstream_commit("first update")
+            upstream_commit("second update")
+            executor.clone_or_update(module)
+            self.assertEqual(commit_count(), 3)
+
     def test_cli_dry_run_and_toggle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             code = main(
